@@ -2,3 +2,7 @@
 node_modules
 _sicherung
 .DS_Store
+*.docx
+public/ao/
+*.pdf
+.claude/

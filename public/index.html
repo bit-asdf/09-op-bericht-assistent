@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OP-Bericht-Assistent</title>
+<style>
+  :root {
+    --blau: #0b3b7a;
+    --hell: #f4f6f9;
+    --rand: #d5dbe3;
+    --text: #1d2733;
+    --grau: #6b7785;
+    --warn-bg: #fff4d6;
+    --warn-rand: #e0b400;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    color: var(--text);
+    background: var(--hell);
+    display: flex;
+    flex-direction: column;
+  }
+  .hinweis {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--warn-bg);
+    border-bottom: 2px solid var(--warn-rand);
+    padding: 10px 16px;
+    font-weight: 600;
+    text-align: center;
+  }
+  header {
+    padding: 14px 20px 4px;
+  }
+  header h1 { margin: 0; font-size: 1.4rem; color: var(--blau); }
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 12px 20px 20px;
+    min-height: 0;
+  }
+  /* Linke Spalte: Diktat oben, kleines Hinweisfeld darunter */
+  .links { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .diktat-box { flex: 1 1 auto; }
+  .hinweis-box { flex: 0 1 auto; max-height: 38vh; overflow-y: auto; padding: 12px 14px; }
+  .hinweis-box h2 { margin-bottom: 4px; }
+  .hinweis-box .kasten { margin-top: 8px; padding: 8px 12px; font-size: .9rem; }
+  .legende { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .8rem; color: var(--grau); margin-bottom: 4px; }
+  .legende span { display: inline-flex; align-items: center; gap: 5px; }
+  .farbe { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+  .farbe.must { background: #c62828; }
+  .farbe.nice { background: #1e6bb8; }
+  .farbe.unklar { background: #e07b00; }
+  .leer { color: var(--grau); font-style: italic; font-size: .9rem; }
+  .kasten.must { background: #fdecec; border: 2px solid #c62828; }
+  .kasten.must h3 { color: #a31f1f; }
+  .kasten.nice { background: #eaf2fb; border: 1px solid #1e6bb8; }
+  .kasten.nice h3 { color: #155090; }
+  .kasten.unklar { background: #fff3e3; border: 1px solid #e07b00; }
+  .kasten.unklar h3 { color: #a85a00; }
+  .abschnitt p.neu { animation: aufleuchten 2.5s ease-out; }
+  @keyframes aufleuchten { from { background: #d9f2dd; } to { background: transparent; } }
+  section {
+    background: #fff;
+    border: 1px solid var(--rand);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  section h2 { margin: 0 0 10px; font-size: 1.1rem; }
+  .knopfleiste { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  button {
+    font: inherit;
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--blau);
+    background: #fff;
+    color: var(--blau);
+    cursor: pointer;
+  }
+  button:hover { background: #eaf0f8; }
+  textarea {
+    flex: 1;
+    width: 100%;
+    min-height: 220px;
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.5;
+    padding: 12px;
+    border: 1px solid var(--rand);
+    border-radius: 8px;
+    resize: vertical;
+  }
+  button.mikro {
+    width: 100%;
+    font-size: 1.25rem;
+    font-weight: 600;
+    padding: 16px;
+    margin-bottom: 8px;
+    background: var(--blau);
+    color: #fff;
+  }
+  button.mikro:hover { background: #082d5e; }
+  button.mikro.aktiv { background: #c62828; border-color: #c62828; }
+  button.mikro.aktiv:hover { background: #a31f1f; }
+  .mikro-anzeige {
+    display: flex; align-items: center; gap: 8px;
+    color: #c62828; font-weight: 600; margin-bottom: 6px;
+  }
+  .mikro-anzeige[hidden] { display: none; }
+  .mikro-anzeige .punkt {
+    width: 12px; height: 12px; border-radius: 50%; background: #c62828;
+    animation: blinken 1s infinite;
+  }
+  @keyframes blinken { 50% { opacity: .2; } }
+  .zwischentext { color: var(--grau); font-style: italic; min-height: 1.2em; margin-bottom: 4px; }
+  .datenschutz { font-size: .8rem; color: var(--grau); margin: 0 0 10px; }
+  #status { color: var(--grau); font-size: .9rem; min-height: 1.2em; margin-top: 6px; }
+  .bericht { overflow-y: auto; }
+  .briefkopf {
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+    font-size: .85rem;
+  }
+  .briefkopf .absender { font-size: .75rem; color: var(--grau); text-decoration: underline; }
+  .briefkopf .klinik { margin-left: auto; }
+  .briefkopf .logo { display: block; width: 220px; max-width: 100%; height: auto; margin-bottom: 10px; }
+  .briefkopf .klinikname { font-weight: 600; margin-bottom: 4px; }
+  .briefkopf table { border-collapse: collapse; }
+  .briefkopf th { text-align: left; font-weight: 400; padding: 1px 10px 1px 0; vertical-align: top; }
+  .briefkopf td { padding: 1px 0; }
+  .titel { text-align: center; font-weight: 700; letter-spacing: .05em; margin: 14px 0 10px; }
+  table.kopf {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .85rem;
+    margin-bottom: 10px;
+  }
+  table.kopf th { text-align: left; font-weight: 600; padding: 2px 8px 2px 0; white-space: nowrap; }
+  table.kopf td { color: var(--grau); padding: 2px 12px 2px 0; }
+  .abschnitt {
+    display: grid;
+    grid-template-columns: 11em 1fr;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--rand);
+  }
+  .abschnitt h3 { margin: 0; font-size: 1rem; color: var(--blau); }
+  .fuss .klein { font-size: .8rem; margin-top: 6px; }
+  @media (max-width: 500px) {
+    .abschnitt { grid-template-columns: 1fr; gap: 4px; }
+  }
+  .abschnitt p { margin: 0; color: var(--grau); font-style: italic; }
+  .abschnitt p.gefuellt { color: var(--text); font-style: normal; white-space: pre-wrap; line-height: 1.5; }
+  button.haupt { background: var(--blau); color: #fff; }
+  button.haupt:hover { background: #082d5e; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .fuss {
+    border-top: 1px solid var(--rand);
+    padding-top: 10px;
+    font-size: .9rem;
+    color: var(--grau);
+  }
+  .kasten {
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-top: 14px;
+    font-size: .95rem;
+  }
+  .kasten h3 { margin: 0 0 6px; font-size: 1rem; }
+  .kasten ul { margin: 0; padding-left: 20px; }
+  .kasten.warn { background: var(--warn-bg); border: 1px solid var(--warn-rand); }
+  .kasten.info { background: #eaf0f8; border: 1px solid #b9c9e0; }
+  .kasten.rueckfrage label { display: block; margin: 8px 0; font-weight: 600; }
+  .kasten.rueckfrage input {
+    display: block; width: 100%; margin-top: 4px; padding: 8px;
+    font: inherit; font-weight: 400; border: 1px solid var(--rand); border-radius: 6px;
+  }
+  .kasten.rueckfrage button { margin-top: 6px; }
+  mark { background: #ffe08a; color: var(--text); padding: 0 2px; border-radius: 3px; }
+  .grundlage { font-size: .85rem; color: var(--grau); font-style: italic; margin-bottom: 6px; }
+  .bericht-kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .bericht-kopf h2 { margin: 0; }
+  .bericht-kopf button { padding: 6px 12px; font-size: .9rem; }
+  .bericht-kopf button:disabled { cursor: not-allowed; }
+  .ao-knopf { margin-top: 6px; padding: 6px 12px; font-size: .9rem; font-weight: 400; }
+  #ao-dialog { width: min(820px, 96vw); max-height: 94vh; padding: 0; border: none; border-radius: 12px; }
+  #ao-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+  .ao-kopf { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px 0; position: sticky; top: 0; background: #fff; z-index: 2; }
+  .ao-kopf h2 { margin: 0; font-size: 1.1rem; }
+  .ao-kopf button { border: none; font-size: 1.2rem; padding: 4px 10px; }
+  .ao-hilfe { margin: 6px 16px; font-size: .9rem; }
+  #ao-diktiert { color: #a85a00; font-weight: 600; }
+  .ao-tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 16px 8px; position: sticky; top: 44px; background: #fff; z-index: 2; }
+  .ao-tabs button { padding: 6px 12px; font-size: .9rem; }
+  .ao-tabs button.aktiv { background: var(--blau); color: #fff; }
+  .ao-bild { position: relative; margin: 0 16px; }
+  .ao-bild img { display: block; width: 100%; height: auto; }
+  .ao-flaeche {
+    position: absolute; padding: 0; background: transparent;
+    border: 2px solid transparent; border-radius: 6px; cursor: pointer;
+  }
+  .ao-flaeche:hover, .ao-flaeche:focus-visible { border-color: var(--blau); background: rgba(11, 59, 122, .08); }
+  .ao-flaeche.diktiert { border: 2px dashed #e07b00; }
+  .ao-quelle { font-size: .75rem; color: var(--grau); margin: 8px 16px 14px; }
+  .kasten.fehler { background: #fde8e8; border: 1px solid #d64545; }
+
+  /* Handy: untereinander */
+  @media (max-width: 800px) {
+    html, body { height: auto; }
+    main { grid-template-columns: 1fr; padding: 10px; flex: none; }
+    .hinweis-box { max-height: none; overflow: visible; }
+    .bericht { overflow: visible; }
+    textarea { min-height: 240px; }
+  }
+</style>
+</head>
+<body>
+  <div class="hinweis" role="note">Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.</div>
+
+  <header><h1>OP-Bericht-Assistent</h1></header>
+
+  <main>
+    <div class="links">
+    <section class="diktat-box" aria-labelledby="t-diktat">
+      <h2 id="t-diktat">Diktat (Transkript)</h2>
+      <button id="mikro" type="button" class="mikro" aria-pressed="false">🎙 Diktat starten</button>
+      <div id="mikro-anzeige" class="mikro-anzeige" hidden><span class="punkt"></span> Mikrofon läuft – sprechen Sie jetzt</div>
+      <div id="zwischentext" class="zwischentext" aria-live="polite"></div>
+      <p class="datenschutz">Die Spracherkennung des Browsers schickt den Ton je nach Browser an einen Dienst im Netz. Nur simulierte Diktate ohne Namen echter Personen verwenden.</p>
+      <div class="knopfleiste">
+        <button id="beispiel" type="button">Beispieldiktat laden</button>
+        <button id="erstellen" type="button" class="haupt">Bericht erstellen</button>
+        <button id="neu" type="button" hidden title="Den ganzen Bericht neu erstellen (dauert länger)">Komplett neu erstellen</button>
+      </div>
+      <textarea id="diktat" placeholder="Hier steht das Diktat. Ihr könnt tippen, einfügen oder das Beispieldiktat laden."></textarea>
+      <div id="status" aria-live="polite"></div>
+    </section>
+
+    <section class="hinweis-box" aria-labelledby="t-hinweise">
+        <h2 id="t-hinweise">Hinweise</h2>
+        <div class="legende">
+          <span><i class="farbe must"></i>Muss ergänzt werden</span>
+          <span><i class="farbe nice"></i>Wäre gut</span>
+          <span><i class="farbe unklar"></i>Unklar</span>
+        </div>
+        <div id="hinweise"><p class="leer">Nach dem Erstellen des Berichts stehen hier Rückfragen, fehlende Angaben und Unklarheiten.</p></div>
+      </section>
+    </div>
+
+    <section class="bericht" aria-labelledby="t-bericht">
+      <div class="bericht-kopf">
+        <h2 id="t-bericht">OP-Bericht</h2>
+        <button id="drucken" type="button" disabled title="Erst nach dem Erstellen des Berichts möglich">🖨 Drucken / als PDF</button>
+      </div>
+      <!-- Briefkopf wie UKB-Vorlage -->
+      <div class="briefkopf">
+        <div class="absender">BG Klinikum Unfallkrankenhaus Berlin gGmbH<br>Warener Straße 7, 12683 Berlin</div>
+        <div class="klinik">
+          <img src="logo.jpg" alt="Logo Unfallkrankenhaus Berlin" class="logo">
+          <div class="klinikname">Klinik für Unfallchirurgie und Orthopädie</div>
+          <table>
+            <tr><th>Klinikdirektor:</th><td>Univ.-Prof. Dr. med.<br>Georg Osterhoff</td></tr>
+            <tr><th>Telefon:</th><td>(030) 56 81 - 3002</td></tr>
+            <tr><th>Fax:</th><td>(030) 56 81 - 3009</td></tr>
+            <tr><th>Datum:</th><td id="datum"></td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="titel">O P E R A T I O N S B E R I C H T</div>
+      <!-- Kopf-Felder wie UKB-Vorlage; kommen später automatisch aus MEDICO -->
+      <table class="kopf" title="Kommt später automatisch aus MEDICO">
+        <tr><th>Name:</th><td>[aus MEDICO]</td><th>Operateur:</th><td>[aus MEDICO]</td></tr>
+        <tr><th>Vorname:</th><td>[aus MEDICO]</td><th>Assistenz:</th><td>[aus MEDICO]</td></tr>
+        <tr><th>geb. am:</th><td>[aus MEDICO]</td><th>OP-Sr./-Pfl.:</th><td>[aus MEDICO]</td></tr>
+        <tr><th>Station:</th><td>[aus MEDICO]</td><th>Anästhesie:</th><td>[aus MEDICO]</td></tr>
+        <tr><th>OP-Saal:</th><td>[aus MEDICO]</td><th>Aufnahme Nr.:</th><td>[aus MEDICO]</td></tr>
+        <tr><th>Narkose:</th><td>[aus MEDICO]</td><th>Unfalldatum:</th><td>[aus MEDICO]</td></tr>
+        <tr><th>OP-Datum</th><td>[aus MEDICO]</td><th>Schnitt-Naht-Zeit</th><td>[aus MEDICO]</td></tr>
+        <tr><th>Blutsperre</th><td>[aus MEDICO]</td><th></th><td></td></tr>
+      </table>
+      <div id="grundlage" class="grundlage"></div>
+      <div id="abschnitte"></div>
+      <div class="fuss">
+        <div>[aus MEDICO]</div>
+        <div>Operateur</div>
+        <div class="klein">Dieses Dokument wurde elektronisch freigegeben und ist auch ohne Unterschrift gültig.</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- AO/OTA-Klassifikation distaler Radius zum Anklicken (Abbildungen: AO/OTA Fracture and Dislocation Classification Compendium 2018) -->
+  <dialog id="ao-dialog" aria-labelledby="ao-titel">
+    <div class="ao-kopf">
+      <h2 id="ao-titel">AO/OTA-Klassifikation – distaler Radius (2R3)</h2>
+      <button type="button" id="ao-schliessen" aria-label="Schließen">✕</button>
+    </div>
+    <p class="ao-hilfe">Bitte die passende Abbildung anklicken. <span id="ao-diktiert"></span></p>
+    <div class="ao-tabs" role="tablist">
+      <button type="button" data-typ="A" role="tab">Typ A – extraartikulär</button>
+      <button type="button" data-typ="B" role="tab">Typ B – partiell artikulär</button>
+      <button type="button" data-typ="C" role="tab">Typ C – vollständig artikulär</button>
+    </div>
+    <div class="ao-bild"><img id="ao-img" alt=""><div id="ao-flaechen"></div></div>
+    <p class="ao-quelle">Abbildung: AO/OTA Fracture and Dislocation Classification Compendium 2018, J Orthop Trauma 32(1) Suppl. © AO Foundation / Orthopaedic Trauma Association.</p>
+  </dialog>
+
+<script>
+  // Abschnitte in fester Reihenfolge (spec.md): [Überschrift, Feld in der KI-Antwort]
+  const ABSCHNITTE = [
+    ['Indikation', 'indikation'],
+    ['Diagnose', 'diagnose'],
+    ['Therapie', 'therapie'],
+    ['Operationsverlauf', 'operationsverlauf'],
+    ['Weiteres Procedere', 'weiteres_procedere'],
+    ['Histologie', 'histologie'],
+  ];
+
+  const ziel = document.getElementById('abschnitte');
+  const felder = {};
+  for (const [name, feld] of ABSCHNITTE) {
+    const div = document.createElement('div');
+    div.className = 'abschnitt';
+    const h = document.createElement('h3');
+    h.textContent = name;
+    const p = document.createElement('p');
+    p.textContent = 'Noch leer – wird von der KI befüllt.';
+    div.append(h, p);
+    ziel.append(div);
+    felder[feld] = p;
+  }
+
+  // Datum der Erstellung (spec.md: automatisch)
+  document.getElementById('datum').textContent = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+  const hinweise = document.getElementById('hinweise');
+  const grundlage = document.getElementById('grundlage');
+  function kasten(art, titel, eintraege) {
+    const div = document.createElement('div');
+    div.className = 'kasten ' + art;
+    const h = document.createElement('h3');
+    h.textContent = titel;
+    const ul = document.createElement('ul');
+    for (const e of eintraege) {
+      const li = document.createElement('li');
+      li.textContent = e;
+      ul.append(li);
+    }
+    div.append(h, ul);
+    hinweise.append(div);
+  }
+
+  // Text anzeigen und „[nicht diktiert]“ farbig hervorheben
+  function textMitMarken(ziel, text) {
+    ziel.replaceChildren();
+    text.split(/(\[nicht diktiert\])/).forEach((teil) => {
+      if (teil === '[nicht diktiert]') {
+        const m = document.createElement('mark');
+        m.textContent = teil;
+        ziel.append(m);
+      } else ziel.append(teil);
+    });
+  }
+
+  // Fragen zu Angaben, die bei Muster-Bericht nicht diktiert wurden (spec.md Abschnitt 5)
+  const FRAGEN = {
+    'Seite': 'Welche Seite wurde operiert (links oder rechts)?',
+    'Implantat': 'Welches Implantat wurde verwendet?',
+    'Klassifikation': 'Wie lautet die Klassifikation der Fraktur?',
+  };
+
+  // --- AO/OTA-Klassifikation zum Anklicken ---
+  // Klickflächen je Untergruppe: [Code, Bezeichnung, x1, y1, x2, y2] in Pixeln einer 904 × 1201 großen Seite
+  const AO_SEITE = { b: 904, h: 1201 };
+  const AO_FLAECHEN = {
+    A: [
+      ['2R3A1', 'Radial styloid avulsion fracture', 65, 185, 300, 362],
+      ['2R3A2.1', 'Transverse, no displacement/tilt', 65, 432, 305, 615],
+      ['2R3A2.2', 'Dorsal displacement/tilt (Colles)', 325, 432, 565, 615],
+      ['2R3A2.3', 'Volar displacement/tilt (Smith’s)', 585, 432, 830, 615],
+      ['2R3A3.1', 'Intact wedge fracture', 65, 685, 305, 852],
+      ['2R3A3.2', 'Fragmentary wedge fracture', 325, 685, 565, 852],
+      ['2R3A3.3', 'Multifragmentary fracture', 585, 685, 830, 852],
+    ],
+    B: [
+      ['2R3B1.1', 'Sagittal, involving scaphoid fossa', 65, 225, 305, 377],
+      ['2R3B1.3', 'Sagittal, involving lunate fossa', 585, 225, 830, 377],
+      ['2R3B2.1', 'Dorsal rim (Barton’s), simple', 65, 448, 305, 615],
+      ['2R3B2.2', 'Dorsal rim (Barton’s), fragmentary', 325, 448, 565, 615],
+      ['2R3B2.3', 'Dorsal rim (Barton’s), with dorsal dislocation', 585, 448, 830, 615],
+      ['2R3B3.1', 'Volar rim (reverse Barton’s), simple', 65, 685, 305, 852],
+      ['2R3B3.3', 'Volar rim (reverse Barton’s), fragmentary', 585, 685, 830, 852],
+    ],
+    C: [
+      ['2R3C1.1', 'Simple articular/metaphyseal, dorsomedial articular', 60, 210, 315, 377],
+      ['2R3C1.2', 'Simple articular/metaphyseal, sagittal articular', 320, 210, 575, 377],
+      ['2R3C1.3', 'Simple articular/metaphyseal, frontal/coronal articular', 580, 210, 835, 377],
+      ['2R3C2.1', 'Metaphyseal multifragmentary, sagittal articular', 60, 505, 315, 675],
+      ['2R3C2.2', 'Metaphyseal multifragmentary, frontal/coronal', 320, 505, 575, 675],
+      ['2R3C2.3', 'Metaphyseal multifragmentary, extending into diaphysis', 580, 505, 835, 675],
+      ['2R3C3.1', 'Articular multifragmentary, simple metaphyseal', 60, 818, 315, 988],
+      ['2R3C3.2', 'Articular multifragmentary, metaphyseal multifragmentary', 320, 818, 575, 988],
+      ['2R3C3.3', 'Articular multifragmentary, extending into diaphysis', 580, 818, 835, 988],
+    ],
+  };
+  const aoDialog = document.getElementById('ao-dialog');
+  const aoImg = document.getElementById('ao-img');
+  const aoFlaechen = document.getElementById('ao-flaechen');
+  let aoZiel = null;     // Eingabefeld, in das der Code geschrieben wird
+  let aoDiktiert = null; // z. B. { typ: 'C', gruppe: 'C2' } aus dem Diktat
+
+  // Unvollständig diktierte Klassifikation (z. B. „B3“ oder „C2“) im Diktat suchen
+  function aoAusDiktat() {
+    const treffer = [...diktatFeld.value.matchAll(/\b(?:2R3\s*-?\s*)?([ABC])\s?([1-3])\b/g)];
+    if (!treffer.length) return null;
+    const t = treffer[treffer.length - 1];
+    return { typ: t[1], gruppe: t[1] + t[2] };
+  }
+
+  function aoTypZeigen(typ) {
+    aoImg.src = `ao/2R3${typ}.png`;
+    aoImg.alt = `AO/OTA-Klassifikation 2R3${typ}`;
+    document.querySelectorAll('.ao-tabs button').forEach((b) => b.classList.toggle('aktiv', b.dataset.typ === typ));
+    aoFlaechen.replaceChildren();
+    for (const [code, name, x1, y1, x2, y2] of AO_FLAECHEN[typ]) {
+      const f = document.createElement('button');
+      f.type = 'button';
+      f.className = 'ao-flaeche';
+      if (aoDiktiert && code.startsWith('2R3' + aoDiktiert.gruppe)) f.classList.add('diktiert');
+      f.title = `${code} – ${name}`;
+      f.setAttribute('aria-label', `${code}, ${name}`);
+      Object.assign(f.style, {
+        left: (x1 / AO_SEITE.b * 100) + '%', top: (y1 / AO_SEITE.h * 100) + '%',
+        width: ((x2 - x1) / AO_SEITE.b * 100) + '%', height: ((y2 - y1) / AO_SEITE.h * 100) + '%',
+      });
+      f.addEventListener('click', () => {
+        aoZiel.value = `AO ${code}`;
+        aoDialog.close();
+        aoZiel.focus();
+      });
+      aoFlaechen.append(f);
+    }
+  }
+
+  function aoOeffnen(eingabe) {
+    aoZiel = eingabe;
+    aoDiktiert = aoAusDiktat();
+    document.getElementById('ao-diktiert').textContent = aoDiktiert
+      ? `Diktiert wurde „${aoDiktiert.gruppe}“ – passende Untergruppen sind orange umrandet.` : '';
+    aoTypZeigen(aoDiktiert ? aoDiktiert.typ : 'A');
+    aoDialog.showModal();
+  }
+
+  document.querySelectorAll('.ao-tabs button').forEach((b) => b.addEventListener('click', () => aoTypZeigen(b.dataset.typ)));
+  document.getElementById('ao-schliessen').addEventListener('click', () => aoDialog.close());
+  aoDialog.addEventListener('click', (e) => { if (e.target === aoDialog) aoDialog.close(); });
+
+  function rueckfragenAnzeigen(liste) {
+    const div = document.createElement('div');
+    div.className = 'kasten must rueckfrage';
+    const h = document.createElement('h3');
+    h.textContent = 'Rückfragen – bitte beantworten';
+    div.append(h);
+    const eingaben = [];
+    for (const name of liste) {
+      const label = document.createElement('label');
+      label.textContent = FRAGEN[name] || name;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.dataset.name = name;
+      label.append(input);
+      div.append(label);
+      if (name === 'Klassifikation') {
+        const ao = document.createElement('button');
+        ao.type = 'button';
+        ao.className = 'ao-knopf';
+        ao.textContent = '🦴 Aus AO-Abbildung wählen';
+        ao.addEventListener('click', () => aoOeffnen(input));
+        div.append(ao);
+      }
+      eingaben.push(input);
+    }
+    const knopf = document.createElement('button');
+    knopf.type = 'button';
+    knopf.className = 'haupt';
+    knopf.textContent = 'Antworten übernehmen';
+    knopf.addEventListener('click', () => {
+      const nachtraege = eingaben
+        .filter((i) => i.value.trim())
+        .map((i) => `Nachtrag ${i.dataset.name}: ${i.value.trim()}.`);
+      if (!nachtraege.length) { eingaben[0].focus(); return; }
+      diktatFeld.value = diktatFeld.value.trimEnd() + '\n\n' + nachtraege.join('\n');
+      knopfErstellen.click();
+    });
+    div.append(knopf);
+    hinweise.append(div);
+  }
+
+  function berichtAnzeigen(b) {
+    const geaendert = new Set(b.geaendert || []);
+    for (const [, feld] of ABSCHNITTE) {
+      textMitMarken(felder[feld], b[feld] || '[nicht diktiert]');
+      felder[feld].className = 'gefuellt';
+      if (geaendert.has(feld)) {
+        void felder[feld].offsetWidth; // Animation neu starten
+        felder[feld].classList.add('neu');
+      }
+    }
+    grundlage.textContent = b.vorlage === 'distale Radiusfraktur'
+      ? 'Grundlage: Muster-Bericht distale Radiusfraktur, angepasst durch das Diktat.'
+      : 'Grundlage: nur das Diktat.';
+    hinweise.replaceChildren();
+    // Rot = muss ergänzt werden, Blau = wäre gut, Orange = unklar
+    if (b.rueckfragen?.length) rueckfragenAnzeigen(b.rueckfragen);
+    if (b.fehlende_pflichtangaben?.length) kasten('must', 'Fehlende Pflichtangaben', b.fehlende_pflichtangaben);
+    if (b.unklare_stellen?.length) kasten('unklar', 'Unklare Stellen', b.unklare_stellen);
+    if (b.ergaenzungen?.length) kasten('nice', 'Weitere Ergänzungen (optional)', b.ergaenzungen);
+    if (b.korrekturen_angewendet?.length) kasten('info', 'Angewendete Korrekturen', b.korrekturen_angewendet);
+    if (!hinweise.children.length) {
+      const p = document.createElement('p');
+      p.className = 'leer';
+      p.textContent = 'Keine Hinweise.';
+      hinweise.append(p);
+    }
+  }
+
+  const status = document.getElementById('status');
+
+  // --- Block 5: Diktieren im Browser (Web Speech API, Deutsch) ---
+  const Erkennung = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const knopfMikro = document.getElementById('mikro');
+  const mikroAnzeige = document.getElementById('mikro-anzeige');
+  const zwischentext = document.getElementById('zwischentext');
+  const diktatFeld = document.getElementById('diktat');
+  let erkennung = null;
+  let nimmtAuf = false;
+
+  function aufnahmeAnzeigen(an) {
+    nimmtAuf = an;
+    knopfMikro.textContent = an ? '⏹ Diktat stoppen' : '🎙 Diktat starten';
+    knopfMikro.classList.toggle('aktiv', an);
+    knopfMikro.setAttribute('aria-pressed', String(an));
+    mikroAnzeige.hidden = !an;
+    if (!an) zwischentext.textContent = '';
+  }
+
+  function textAnhaengen(text) {
+    text = text.trim();
+    if (!text) return;
+    const bisher = diktatFeld.value;
+    const trenner = bisher && !/\s$/.test(bisher) ? ' ' : '';
+    diktatFeld.value = bisher + trenner + text;
+    diktatFeld.scrollTop = diktatFeld.scrollHeight;
+  }
+
+  if (!Erkennung) {
+    knopfMikro.disabled = true;
+    knopfMikro.style.cursor = 'not-allowed';
+    status.textContent = 'Dieser Browser unterstützt keine Spracherkennung. Bitte Google Chrome, Microsoft Edge oder Safari verwenden. Tippen und Einfügen funktioniert weiterhin.';
+  } else {
+    erkennung = new Erkennung();
+    erkennung.lang = 'de-DE';
+    erkennung.continuous = true;
+    erkennung.interimResults = true;
+
+    // Noch nicht abgeschlossener Text. Der Browser verwirft ihn, wenn er die Erkennung
+    // beendet (nach ca. 1 Minute oder einer Pause). Deshalb wird er in onend übernommen.
+    let offenerText = '';
+
+    erkennung.onresult = (e) => {
+      let vorlaeufig = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) textAnhaengen(r[0].transcript);
+        else vorlaeufig += r[0].transcript;
+      }
+      offenerText = vorlaeufig;
+      zwischentext.textContent = vorlaeufig ? 'Wird erkannt: ' + vorlaeufig : '';
+    };
+
+    erkennung.onerror = (e) => {
+      const meldungen = {
+        'not-allowed': 'Kein Zugriff auf das Mikrofon. Bitte in der Adresszeile des Browsers das Mikrofon erlauben und erneut starten.',
+        'service-not-allowed': 'Kein Zugriff auf das Mikrofon. Bitte in der Adresszeile des Browsers das Mikrofon erlauben und erneut starten.',
+        'audio-capture': 'Es wurde kein Mikrofon gefunden. Bitte ein Mikrofon anschließen.',
+        'network': 'Die Spracherkennung braucht eine Internetverbindung. Bitte Verbindung prüfen.',
+      };
+      if (e.error === 'no-speech' || e.error === 'aborted') return; // Stille: einfach weiter zuhören
+      status.textContent = meldungen[e.error] || 'Die Spracherkennung wurde unterbrochen. Bitte erneut starten.';
+      aufnahmeAnzeigen(false);
+    };
+
+    // Der Browser beendet die Erkennung nach Pausen von selbst – dann neu starten, solange aufgenommen wird
+    erkennung.onend = () => {
+      // Nichts verlieren: offenen Text ins Feld übernehmen, bevor neu gestartet wird
+      textAnhaengen(offenerText);
+      offenerText = '';
+      zwischentext.textContent = '';
+      if (nimmtAuf) {
+        try { erkennung.start(); } catch { aufnahmeAnzeigen(false); }
+      }
+    };
+
+    knopfMikro.addEventListener('click', () => {
+      if (nimmtAuf) {
+        aufnahmeAnzeigen(false);
+        erkennung.stop();
+        status.textContent = 'Diktat gestoppt. Der Text kann jetzt geprüft und korrigiert werden.';
+      } else {
+        try {
+          erkennung.start();
+          aufnahmeAnzeigen(true);
+          status.textContent = '';
+        } catch {
+          status.textContent = 'Die Spracherkennung konnte nicht gestartet werden. Bitte Seite neu laden.';
+        }
+      }
+    });
+  }
+  // Letzter Stand (nur im Arbeitsspeicher der Seite, wird nirgends gespeichert).
+  // Ist er vorhanden, schickt die App nur die Änderungen an die KI.
+  let letzterStand = null;
+  const knopfErstellen = document.getElementById('erstellen');
+  const knopfNeu = document.getElementById('neu');
+
+  function standSetzen(stand) {
+    letzterStand = stand;
+    knopfErstellen.textContent = stand ? 'Bericht aktualisieren' : 'Bericht erstellen';
+    knopfNeu.hidden = !stand;
+    knopfDrucken.disabled = !stand;
+    knopfDrucken.title = stand ? 'Bericht im Layout der UKB-Vorlage drucken oder als PDF sichern' : 'Erst nach dem Erstellen des Berichts möglich';
+  }
+
+  // --- Druck / PDF im Layout der UKB-Vorlage (druck.html holt sich die Daten hier ab) ---
+  const knopfDrucken = document.getElementById('drucken');
+  window.druckDaten = () => letzterStand && letzterStand.bericht;
+  knopfDrucken.addEventListener('click', () => {
+    const b = letzterStand && letzterStand.bericht;
+    if (!b) return;
+    const offen = [
+      ...(b.rueckfragen || []).map((r) => 'Rückfrage: ' + r),
+      ...(b.fehlende_pflichtangaben || []).map((p) => 'Pflichtangabe: ' + p),
+    ];
+    if (diktatFeld.value.trim() !== letzterStand.transkript) offen.push('Das Diktat wurde nach dem letzten Bericht geändert.');
+    if (offen.length && !confirm('Es ist noch nicht alles erledigt:\n\n• ' + offen.join('\n• ') + '\n\nTrotzdem drucken?')) return;
+    const fenster = window.open('druck.html', '_blank');
+    if (!fenster) status.textContent = 'Die Druckansicht wurde vom Browser blockiert. Bitte Pop-ups für diese Seite erlauben.';
+  });
+
+  async function berichtAnfordern(komplett) {
+    const transkript = diktatFeld.value.trim();
+    if (!transkript) { status.textContent = 'Bitte zuerst ein Diktat eingeben oder das Beispieldiktat laden.'; return; }
+    const vorher = komplett ? null : letzterStand;
+    if (vorher && vorher.transkript === transkript) { status.textContent = 'Das Diktat hat sich nicht geändert.'; return; }
+    knopfErstellen.disabled = knopfNeu.disabled = true;
+    const start = Date.now();
+    status.textContent = vorher
+      ? 'Die KI arbeitet die Änderungen ein …'
+      : 'Die KI erstellt den Bericht … (das kann bis zu einer Minute dauern)';
+    try {
+      const antwort = await fetch('/api/bericht', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transkript, vorher }),
+      });
+      const daten = await antwort.json().catch(() => ({}));
+      if (!antwort.ok) throw new Error(daten.fehler || 'Unbekannter Fehler auf dem Server.');
+      berichtAnzeigen(daten);
+      standSetzen({ transkript, bericht: daten });
+      const sek = Math.round((Date.now() - start) / 1000);
+      status.textContent = (vorher
+        ? `Bericht aktualisiert (${daten.geaendert.length} Abschnitt(e) geändert, ${sek} s).`
+        : `Bericht erstellt (${sek} s).`) + ' Bitte ärztlich prüfen.';
+    } catch (err) {
+      hinweise.replaceChildren();
+      kasten('fehler', 'Bericht konnte nicht erstellt werden', [
+        err instanceof TypeError ? 'Der Server ist nicht erreichbar. Läuft er noch?' : err.message,
+      ]);
+      status.textContent = '';
+    } finally {
+      knopfErstellen.disabled = knopfNeu.disabled = false;
+    }
+  }
+
+  knopfErstellen.addEventListener('click', () => berichtAnfordern(false));
+  knopfNeu.addEventListener('click', () => berichtAnfordern(true));
+  document.getElementById('beispiel').addEventListener('click', async () => {
+    const feld = document.getElementById('diktat');
+    if (feld.value.trim() && !confirm('Das Textfeld ist nicht leer. Durch das Beispieldiktat ersetzen?')) return;
+    status.textContent = 'Lade Beispieldiktat …';
+    try {
+      const antwort = await fetch('/api/beispieldiktat');
+      if (!antwort.ok) throw new Error();
+      const daten = await antwort.json();
+      feld.value = daten.text;
+      standSetzen(null); // neues Diktat: nächster Bericht wird komplett erstellt
+      status.textContent = 'Beispieldiktat geladen.';
+    } catch {
+      status.textContent = 'Das Beispieldiktat konnte nicht geladen werden. Läuft der Server?';
+    }
+  });
+</script>
+</body>
+</html>

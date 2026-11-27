@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>OP-Bericht – Druckansicht</title>
+<!--
+  Druckansicht im Layout der UKB-Vorlage (OP-Bericht_Vorlage_1.pdf).
+  Wird von index.html geöffnet; die Daten kommen aus dem geöffneten Bericht (window.opener),
+  hier wird nichts gespeichert.
+-->
+<style>
+  /* Ab Seite 2: kleines Logo und Patient in der Kopfzeile, Seitenzahl unten */
+  @page {
+    size: A4;
+    margin: 30mm 22mm 20mm 24mm;
+    /* Logo und Patient (später aus MEDICO) in einer Zeile, darunter eine Linie */
+    @top-left {
+      content: url("druck/logo-klein.svg") "\2003\2003\2003[aus MEDICO], *[aus MEDICO]";
+      font: 11pt Arial, Helvetica, sans-serif;
+      white-space: pre;
+      vertical-align: bottom;
+      padding-bottom: 2mm;
+      border-bottom: 0.8pt solid #000;
+      width: 164mm;
+    }
+    @bottom-center {
+      content: "Seite " counter(page) " von " counter(pages);
+      font: 7pt Arial, Helvetica, sans-serif;
+      vertical-align: bottom;
+      padding-bottom: 6mm;
+    }
+  }
+  /* Seite 1: großes Logo im Inhalt, UKB-Fußzeile unten */
+  @page :first {
+    margin-top: 10mm;
+    margin-bottom: 38mm;
+    @top-left { content: none; border: none; }
+    @bottom-left {
+      content: url("druck/fuss.svg");
+      vertical-align: top;
+      padding-top: 6mm;
+      width: 168mm;
+    }
+    @bottom-center {
+      content: "Seite " counter(page) " von " counter(pages);
+      font: 7pt Arial, Helvetica, sans-serif;
+      vertical-align: bottom;
+      padding-bottom: 6mm;
+      width: 0;
+      white-space: nowrap;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; color: #000; }
+  body { font: 11pt/1.3 Arial, Helvetica, sans-serif; }
+
+  .bildschirm-hinweis {
+    font: 14px/1.4 -apple-system, Arial, sans-serif; background: #fff4d6; border: 1px solid #e0b400;
+    padding: 10px 14px; margin: 12px; border-radius: 8px;
+  }
+  @media print { .bildschirm-hinweis { display: none; } }
+  @media screen { .seite { width: 210mm; padding: 10mm 22mm 20mm 24mm; margin: 0 auto; box-shadow: 0 0 6px rgba(0,0,0,.2); } }
+
+  .logo { width: 56mm; display: block; margin: 4mm 0 0 2mm; }
+  .briefkopf { display: flex; justify-content: space-between; margin-top: 12mm; }
+  .absender { font-size: 7.5pt; line-height: 1.25; width: 88mm; border-bottom: 0.6pt solid #000; padding-bottom: 0.5mm; align-self: flex-start; }
+  .klinik { width: 74mm; font-size: 10pt; }
+  .klinik .name { margin: 2mm 0 6mm 0; padding-left: 21mm; }
+  .klinik table { border-collapse: collapse; }
+  .klinik th { font-weight: 400; text-align: right; padding: 0 2mm 0.6mm 0; vertical-align: top; width: 21mm; white-space: nowrap; }
+  .klinik td { padding: 0 0 0.6mm 0; }
+
+  h1 { font-size: 11pt; text-align: center; letter-spacing: 0.35em; margin: 32mm 0 4mm; }
+
+  table.kopf { width: 100%; border-collapse: collapse; border-top: 1pt solid #000; border-bottom: 1pt solid #000; }
+  table.kopf th { text-align: left; font-weight: 700; width: 28mm; white-space: nowrap; vertical-align: top; padding: 0.3mm 0; }
+  table.kopf td { vertical-align: top; padding: 0.3mm 2mm 0.3mm 0; }
+  table.kopf tr.abstand th, table.kopf tr.abstand td { padding-bottom: 4mm; }
+  table.unfall { width: 100%; border-collapse: collapse; margin-bottom: 14mm; }
+  table.unfall td:first-child { width: 50%; }
+  table.unfall th { text-align: left; font-weight: 700; padding: 0.5mm 0; width: 28mm; }
+
+  .zeile { display: grid; grid-template-columns: 41mm 1fr; column-gap: 0; margin-bottom: 4mm; break-inside: auto; }
+  .zeile .titel { font-weight: 700; text-decoration: underline; padding-left: 2mm; }
+  .zeile .text { text-align: justify; hyphens: auto; white-space: pre-wrap; }
+  .zeile.op-datum { grid-template-columns: 41mm 40mm 42mm 1fr; }
+  mark { background: #ffe08a; }
+
+  .unterschrift { margin-top: 10mm; break-inside: avoid; }
+  .freigabe { margin-top: 12mm; break-inside: avoid; }
+</style>
+</head>
+<body>
+  <div class="bildschirm-hinweis">Druckansicht im Layout der UKB-Vorlage. Der Druckdialog öffnet sich automatisch. Dort „Als PDF sichern“ wählen, um eine PDF-Datei zu erhalten. Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.</div>
+
+  <div class="seite">
+    <img class="logo" src="logo.jpg" alt="Unfallkrankenhaus Berlin">
+    <!-- Vorladen, damit die Kopf- und Fußzeilen-Bilder beim Drucken bereitstehen -->
+    <img src="druck/logo-klein.svg" alt="" style="position:absolute;width:1px;height:1px;opacity:0">
+    <img src="druck/fuss.svg" alt="" style="position:absolute;width:1px;height:1px;opacity:0">
+
+    <div class="briefkopf">
+      <div class="absender">BG Klinikum Unfallkrankenhaus Berlin gGmbH<br>Warener Straße 7, 12683 Berlin</div>
+      <div class="klinik">
+        <div class="name">Klinik für Unfallchirurgie und Orthopädie</div>
+        <table>
+          <tr><th>Klinikdirektor:</th><td>Univ.-Prof. Dr. med.<br>Georg Osterhoff</td></tr>
+          <tr><th>Telefon:</th><td>(030) 56 81 - 3002</td></tr>
+          <tr><th>Fax:</th><td>(030) 56 81 - 3009</td></tr>
+          <tr><th>Datum:</th><td id="datum"></td></tr>
+        </table>
+      </div>
+    </div>
+
+    <h1>OPERATIONSBERICHT</h1>
+
+    <!-- Kopf-Felder kommen später aus MEDICO -->
+    <table class="kopf">
+      <tr class="abstand"><th>Name:</th><td>[aus MEDICO]</td><th>Operateur:</th><td>[aus MEDICO]</td></tr>
+      <tr><th>Vorname:</th><td>[aus MEDICO]</td><th>Assistenz:</th><td>[aus MEDICO]</td></tr>
+      <tr><th>geb. am:</th><td>[aus MEDICO]</td><th>OP-Sr./-Pfl.:</th><td>[aus MEDICO]</td></tr>
+      <tr><th>Station:</th><td>[aus MEDICO]</td><th>Anästhesie:</th><td>[aus MEDICO]</td></tr>
+      <tr><th>OP-Saal:</th><td>[aus MEDICO]</td><th>Aufnahme Nr.:</th><td>[aus MEDICO]</td></tr>
+      <tr><th>Narkose:</th><td>[aus MEDICO]</td><th>Blutsperre:</th><td>[aus MEDICO]</td></tr>
+    </table>
+    <table class="unfall"><tr><td></td><th>Unfalldatum:</th><td>[aus MEDICO]</td></tr></table>
+
+    <div class="zeile op-datum">
+      <div class="titel">OP-Datum</div><div>[aus MEDICO]</div>
+      <div class="titel">Schnitt-Naht-Zeit</div><div>[aus MEDICO]</div>
+    </div>
+
+    <div id="abschnitte"></div>
+
+    <div class="unterschrift">[aus MEDICO]<br>Operateur</div>
+    <div class="freigabe">Dieses Dokument wurde elektronisch freigegeben und ist auch ohne Unterschrift gültig.</div>
+  </div>
+
+<script>
+  const ABSCHNITTE = [
+    ['Indikation', 'indikation'],
+    ['Diagnose', 'diagnose'],
+    ['Therapie', 'therapie'],
+    ['Operationsverlauf', 'operationsverlauf'],
+    ['Weiteres Procedere', 'weiteres_procedere'],
+    ['Histologie', 'histologie'],
+  ];
+
+  function textMitMarken(ziel, text) {
+    text.split(/(\[nicht diktiert\])/).forEach((teil) => {
+      if (teil === '[nicht diktiert]') {
+        const m = document.createElement('mark');
+        m.textContent = teil;
+        ziel.append(m);
+      } else ziel.append(teil);
+    });
+  }
+
+  const daten = window.opener && window.opener.druckDaten ? window.opener.druckDaten() : null;
+  document.getElementById('datum').textContent = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+  if (!daten) {
+    document.querySelector('.bildschirm-hinweis').textContent = 'Kein Bericht gefunden. Bitte die Druckansicht über den Knopf „Drucken / als PDF“ im OP-Bericht-Assistenten öffnen.';
+  } else {
+    const ziel = document.getElementById('abschnitte');
+    for (const [name, feld] of ABSCHNITTE) {
+      const zeile = document.createElement('div');
+      zeile.className = 'zeile';
+      const titel = document.createElement('div');
+      titel.className = 'titel';
+      titel.textContent = name;
+      const text = document.createElement('div');
+      text.className = 'text';
+      textMitMarken(text, daten[feld] || '[nicht diktiert]');
+      zeile.append(titel, text);
+      ziel.append(zeile);
+    }
+    // Druckdialog öffnen, sobald die Bilder geladen sind
+    const bilder = [...document.images].map((i) => i.complete ? Promise.resolve() : new Promise((r) => { i.onload = i.onerror = r; }));
+    Promise.all(bilder).then(() => setTimeout(() => window.print(), 300));
+  }
+</script>
+</body>
+</html>
