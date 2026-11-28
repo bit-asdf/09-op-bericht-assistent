@@ -62,6 +62,7 @@ Betrifft das Diktat eine distale Radiusfraktur, gilt abweichend von Abschnitt 3:
 - Platzhalter im Muster-Bericht werden mit den diktierten Angaben gefüllt. Sagt das Diktat nichts dazu, wird der Platzhalter entfernt.
 - Seite, Implantat und Klassifikation werden abgefragt, wenn sie nicht diktiert sind. Bis zur Antwort steht an der Stelle „[nicht diktiert]“.
 - Klassifikation: Sie gilt nur als diktiert, wenn sie vollständig ist, also nach AO/OTA 2018 bis zur Untergruppe (z. B. 2R3C2.1; bei 2R3A1 gibt es keine Untergruppe). Wird sie unvollständig diktiert (z. B. nur „B3“ oder „C2“), wird sie abgefragt. Zur Antwort zeigt die App die Abbildung aus dem AO/OTA-Kompendium 2018 zum Anklicken (Team, 27.11.2026).
+- Erweiterung (Team, 28.11.2026): Diese Klassifikations-Regel gilt für alle Muster-Berichte mit Platzhalter {Klassifikation} (z. B. 11B1.2, 13C3.1, 31B2.3, 41B3.1, 44B3.2). Nur eine andere Einteilung (z. B. Garden, Neer, Schatzker, Weber) reicht nicht, sie bleibt aber zusätzlich im Bericht. Die App zeigt die AO-Abbildung der jeweiligen Region.
 - Operationszugang: Wird kein Zugang diktiert, wird der modifizierte Henry-Zugang vorausgesetzt.
 - Wird eine Schiene diktiert, wird die funktionell lastfreie Nachbehandlung aus dem Muster-Bericht entfernt.
 - Die Hinweise auf fehlende Pflichtangaben (Abschnitt 4) beziehen sich auf den fertigen Bericht, also auf Diktat und Muster-Bericht zusammen.

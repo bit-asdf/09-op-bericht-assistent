@@ -56,6 +56,11 @@ OP-Berichte werden meist erst im Nachhinein aus dem Gedächtnis diktiert. Ein Li
 
 **Erfolgskriterium:** Aus einem simulierten Diktat entsteht ein vollständiger, strukturierter OP-Bericht.
 
+## Dokumentation
+**Vollständige Beschreibung des fertigen Prototyps:** [`DOKUMENTATION.md`](DOKUMENTATION.md). Dort stehen Start, Bedienung, Technik, Vorlagen, medizinische Regeln, Datenschutz und offene Punkte.
+
+Kurzstart: `.env.example` als `.env` kopieren, Schlüssel und Modell eintragen, dann `node --env-file=.env server.js` und http://localhost:3000 öffnen.
+
 ## So startet ihr
 1. Oben auf **Code → Download ZIP** klicken und entpacken.
 2. Im entpackten Ordner ein Terminal öffnen und `claude` eingeben.
@@ -69,9 +74,14 @@ OP-Berichte werden meist erst im Nachhinein aus dem Gedächtnis diktiert. Ein Li
 | `CLAUDE.md`, `AGENTS.md` | Dieselben Regeln für den Coding-Agenten (Claude Code liest die erste, Codex die zweite Datei) |
 | `GITHUB_ANLEITUNG.md` | Eure Arbeit auf GitHub bringen, ohne Git-Kenntnisse |
 | `daten/QUELLEN.md` | Wege zur Spracherkennung und Hinweise zu den Testdaten |
+| `DOKUMENTATION.md` | **Gesamtdokumentation für die Übergabe** |
 | `UEBERGABE.md` | Stand der Arbeit und Entscheidungen, Übergabe an Claude Code |
 | `spec.md` | Aufbau des OP-Berichts nach UKB-Vorlage (Entwurf, vom Medizin-Team freizugeben) |
-| `vorlagen/distale_radiusfraktur.md` | Muster-Bericht für die distale Radiusfraktur aus zwei Berichten des Teams (Entwurf, vom Medizin-Team freizugeben). Das Diktat ändert ihn an den passenden Stellen (spec.md Abschnitt 5) |
+| `server.js`, `public/index.html`, `public/druck.html` | Die App: Server und KI-Anfragen, Seite, Druckansicht |
+| `prompt/system.md` | System-Prompt für die KI |
+| `vorlagen/*.md` | 12 Muster-Berichte, z. B. distale Radiusfraktur, Hüft-TEP, OSG (Entwürfe, vom Medizin-Team freizugeben). Die KI wählt den passenden, das Diktat ändert ihn an den passenden Stellen |
+| `vorlagen/nachbehandlung/*.md` | Nachbehandlungsschemata für den Ambulant-Modus (Entwürfe) |
+| `werkzeuge/ao_seite_rendern.swift` | Hilfsprogramm zum Erzeugen der AO-Abbildungen (die Bilder selbst sind wegen Urheberrecht nicht im Repo) |
 | `daten/op_bericht_bestandteile.md` | Pflichtbestandteile eines unfallchirurgischen OP-Berichts, zusammengefasst aus dem Buch „Operationsberichte Unfallchirurgie“ |
 | `daten/diktat_01_skript.md` | Ein frei erfundenes Diktat zum Vorlesen, mit Prüffragen |
 | `daten/grascco/` | 62 synthetische deutsche Arztbriefe als Fundus für Fachbegriffe und Stil |

@@ -128,8 +128,8 @@
     font-size: .85rem;
   }
   .briefkopf .absender { font-size: .75rem; color: var(--grau); text-decoration: underline; }
-  .briefkopf .klinik { margin-left: auto; }
-  .briefkopf .logo { display: block; width: 220px; max-width: 100%; height: auto; margin-bottom: 10px; }
+  .briefkopf .klinik { }
+  .logo { display: block; width: 220px; max-width: 100%; height: auto; margin-bottom: 10px; }
   .briefkopf .klinikname { font-weight: 600; margin-bottom: 4px; }
   .briefkopf table { border-collapse: collapse; }
   .briefkopf th { text-align: left; font-weight: 400; padding: 1px 10px 1px 0; vertical-align: top; }
@@ -157,6 +157,18 @@
   }
   .abschnitt p { margin: 0; color: var(--grau); font-style: italic; }
   .abschnitt p.gefuellt { color: var(--text); font-style: normal; white-space: pre-wrap; line-height: 1.5; }
+  button.kopieren {
+    margin-top: 6px;
+    padding: 4px 8px;
+    font-size: .78rem;
+    border-radius: 6px;
+    border: 1px solid var(--rand);
+    color: var(--grau);
+    background: #fff;
+  }
+  button.kopieren:hover { background: #eaf0f8; color: var(--blau); border-color: var(--blau); }
+  button.kopieren:disabled { opacity: .35; cursor: default; }
+  button.kopieren.kopiert { color: #2a7a2a; border-color: #2a7a2a; background: #eaf5ea; }
   button.haupt { background: var(--blau); color: #fff; }
   button.haupt:hover { background: #082d5e; }
   button:disabled { opacity: .5; cursor: wait; }
@@ -218,12 +230,54 @@
     .bericht { overflow: visible; }
     textarea { min-height: 240px; }
   }
+
+  /* Vollständigkeitsscore */
+  #score-box { margin-bottom: 10px; }
+  .score-label { font-size: .9rem; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
+  .score-bar { height: 8px; background: var(--rand); border-radius: 4px; overflow: hidden; }
+  .score-fill { height: 100%; border-radius: 4px; transition: width .4s ease, background-color .4s ease; }
+  #score-sub { font-size: .8rem; color: var(--grau); margin-top: 2px; }
+
+  /* Ambulant-Button */
+  .ambulant-btn {
+    padding: 6px 14px; border-radius: 20px; font-size: .85rem; font-weight: 600;
+    border: 2px solid var(--blau); background: #fff; color: var(--blau); white-space: nowrap; flex-shrink: 0;
+  }
+  .ambulant-btn:hover { background: #eaf0f8; }
+  .ambulant-btn.aktiv { background: var(--blau); color: #fff; }
+
+  /* Bericht-Tabs */
+  #bericht-tabs { display: none; gap: 0; border-bottom: 2px solid var(--rand); margin-bottom: 12px; }
+  #bericht-tabs.sichtbar { display: flex; }
+  #bericht-tabs button {
+    padding: 8px 14px; font-size: .88rem; border: none; border-radius: 6px 6px 0 0;
+    background: none; color: var(--grau); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px;
+  }
+  #bericht-tabs button:hover { background: #eaf0f8; color: var(--blau); }
+  #bericht-tabs button.aktiv { color: var(--blau); font-weight: 600; border-bottom-color: var(--blau); }
+
+  /* Ambulant-Panels */
+  .ambulant-panel { display: none; }
+  .ambulant-panel.sichtbar { display: block; }
+  .arztbrief-inhalt {
+    white-space: pre-wrap; line-height: 1.6; font-size: .95rem;
+    background: var(--hell); border: 1px solid var(--rand); border-radius: 8px; padding: 14px 16px;
+  }
+  .nb-inhalt { font-size: .9rem; line-height: 1.6; }
+  .nb-inhalt h3 { font-size: .95rem; color: var(--blau); margin: 10px 0 2px; border-top: 1px solid var(--rand); padding-top: 8px; }
+  .nb-inhalt h3:first-child { border-top: none; padding-top: 0; margin-top: 0; }
+  .nb-inhalt ul { margin: 0 0 4px 0; padding-left: 18px; }
+  .nb-inhalt li { margin: 1px 0; }
+  .panel-leer { color: var(--grau); font-style: italic; font-size: .9rem; }
 </style>
 </head>
 <body>
   <div class="hinweis" role="note">Prototyp – nur Testdaten. Kein Ersatz für ärztliche Beurteilung.</div>
 
-  <header><h1>OP-Bericht-Assistent</h1></header>
+  <header style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px 4px">
+    <h1 style="margin:0;font-size:1.4rem;color:var(--blau)">OP-Bericht-Assistent</h1>
+    <button id="ambulant-btn" class="ambulant-btn" type="button" aria-pressed="false">🏥 Ambulant</button>
+  </header>
 
   <main>
     <div class="links">
@@ -249,6 +303,11 @@
           <span><i class="farbe nice"></i>Wäre gut</span>
           <span><i class="farbe unklar"></i>Unklar</span>
         </div>
+        <div id="score-box" hidden>
+          <div class="score-label"><span>Vollständigkeit</span><span id="score-prozent"></span></div>
+          <div class="score-bar"><div id="score-fill" class="score-fill" style="width:0%"></div></div>
+          <div id="score-sub"></div>
+        </div>
         <div id="hinweise"><p class="leer">Nach dem Erstellen des Berichts stehen hier Rückfragen, fehlende Angaben und Unklarheiten.</p></div>
       </section>
     </div>
@@ -257,12 +316,20 @@
       <div class="bericht-kopf">
         <h2 id="t-bericht">OP-Bericht</h2>
         <button id="drucken" type="button" disabled title="Erst nach dem Erstellen des Berichts möglich">🖨 Drucken / als PDF</button>
+        <button id="speichern" type="button" disabled title="Erst nach dem Erstellen des Berichts möglich">💾 Als Vorlage speichern</button>
       </div>
+      <div id="bericht-tabs">
+        <button type="button" class="aktiv" data-panel="op-bericht">OP-Bericht</button>
+        <button type="button" data-panel="arztbrief">Arztbrief</button>
+        <button type="button" data-panel="uebergabe">Übergabe</button>
+        <button type="button" data-panel="nachbehandlung">Nachbehandlung</button>
+      </div>
+      <div id="panel-op-bericht" class="ambulant-panel sichtbar">
       <!-- Briefkopf wie UKB-Vorlage -->
+      <img src="logo.png" alt="Logo Unfallkrankenhaus Berlin" class="logo">
       <div class="briefkopf">
         <div class="absender">BG Klinikum Unfallkrankenhaus Berlin gGmbH<br>Warener Straße 7, 12683 Berlin</div>
         <div class="klinik">
-          <img src="logo.jpg" alt="Logo Unfallkrankenhaus Berlin" class="logo">
           <div class="klinikname">Klinik für Unfallchirurgie und Orthopädie</div>
           <table>
             <tr><th>Klinikdirektor:</th><td>Univ.-Prof. Dr. med.<br>Georg Osterhoff</td></tr>
@@ -291,21 +358,27 @@
         <div>Operateur</div>
         <div class="klein">Dieses Dokument wurde elektronisch freigegeben und ist auch ohne Unterschrift gültig.</div>
       </div>
+      </div><!-- end panel-op-bericht -->
+      <div id="panel-arztbrief" class="ambulant-panel">
+        <p class="panel-leer">Wird nach dem Erstellen des Berichts im Ambulant-Modus angezeigt.</p>
+      </div>
+      <div id="panel-uebergabe" class="ambulant-panel">
+        <p class="panel-leer">Wird nach dem Erstellen des Berichts im Ambulant-Modus angezeigt.</p>
+      </div>
+      <div id="panel-nachbehandlung" class="ambulant-panel">
+        <p class="panel-leer">Wird nach dem Erstellen des Berichts im Ambulant-Modus angezeigt.</p>
+      </div>
     </section>
   </main>
 
-  <!-- AO/OTA-Klassifikation distaler Radius zum Anklicken (Abbildungen: AO/OTA Fracture and Dislocation Classification Compendium 2018) -->
+  <!-- AO/OTA-Klassifikation zum Anklicken, Region passend zur Vorlage (Abbildungen: AO/OTA Fracture and Dislocation Classification Compendium 2018) -->
   <dialog id="ao-dialog" aria-labelledby="ao-titel">
     <div class="ao-kopf">
-      <h2 id="ao-titel">AO/OTA-Klassifikation – distaler Radius (2R3)</h2>
+      <h2 id="ao-titel">AO/OTA-Klassifikation</h2>
       <button type="button" id="ao-schliessen" aria-label="Schließen">✕</button>
     </div>
     <p class="ao-hilfe">Bitte die passende Abbildung anklicken. <span id="ao-diktiert"></span></p>
-    <div class="ao-tabs" role="tablist">
-      <button type="button" data-typ="A" role="tab">Typ A – extraartikulär</button>
-      <button type="button" data-typ="B" role="tab">Typ B – partiell artikulär</button>
-      <button type="button" data-typ="C" role="tab">Typ C – vollständig artikulär</button>
-    </div>
+    <div class="ao-tabs" role="tablist"></div>
     <div class="ao-bild"><img id="ao-img" alt=""><div id="ao-flaechen"></div></div>
     <p class="ao-quelle">Abbildung: AO/OTA Fracture and Dislocation Classification Compendium 2018, J Orthop Trauma 32(1) Suppl. © AO Foundation / Orthopaedic Trauma Association.</p>
   </dialog>
@@ -326,11 +399,33 @@
   for (const [name, feld] of ABSCHNITTE) {
     const div = document.createElement('div');
     div.className = 'abschnitt';
+
+    const kopf = document.createElement('div');
     const h = document.createElement('h3');
     h.textContent = name;
+    const knopf = document.createElement('button');
+    knopf.type = 'button';
+    knopf.className = 'kopieren';
+    knopf.textContent = 'Kopieren';
+    knopf.disabled = true;
+    knopf.title = `Inhalt von „${name}" in die Zwischenablage kopieren`;
+    kopf.append(h, knopf);
+
     const p = document.createElement('p');
     p.textContent = 'Noch leer – wird von der KI befüllt.';
-    div.append(h, p);
+
+    knopf.addEventListener('click', () => {
+      navigator.clipboard.writeText(p.textContent).then(() => {
+        knopf.textContent = '✓ Kopiert';
+        knopf.classList.add('kopiert');
+        setTimeout(() => { knopf.textContent = 'Kopieren'; knopf.classList.remove('kopiert'); }, 1800);
+      }).catch(() => {
+        knopf.textContent = 'Fehler';
+        setTimeout(() => { knopf.textContent = 'Kopieren'; }, 1800);
+      });
+    });
+
+    div.append(kopf, p);
     ziel.append(div);
     felder[feld] = p;
   }
@@ -372,12 +467,70 @@
     'Seite': 'Welche Seite wurde operiert (links oder rechts)?',
     'Implantat': 'Welches Implantat wurde verwendet?',
     'Klassifikation': 'Wie lautet die Klassifikation der Fraktur?',
+    'Diagnose': 'Wie lautet die genaue Diagnose?',
+    'Typ': 'Welcher Typ liegt vor?',
+    'Details': 'Welche weiteren Details sollen dokumentiert werden?',
+    'Vorfraktur': 'Gab es eine Vorfraktur?',
+    'Zementierung': 'Wurde der Schaft zementiert (ja/nein)?',
+    'Unfalldatum': 'Wann war das Unfalldatum?',
   };
 
+  // --- Ambulant-Modus ---
+  let ambulantModus = false;
+  const ambulantBtn = document.getElementById('ambulant-btn');
+  const berichtTabs = document.getElementById('bericht-tabs');
+
+  function aktivesPanel(id) {
+    document.querySelectorAll('.ambulant-panel').forEach((p) => p.classList.remove('sichtbar'));
+    document.getElementById('panel-' + id).classList.add('sichtbar');
+    document.querySelectorAll('#bericht-tabs button').forEach((b) =>
+      b.classList.toggle('aktiv', b.dataset.panel === id));
+  }
+  document.querySelectorAll('#bericht-tabs button').forEach((b) =>
+    b.addEventListener('click', () => aktivesPanel(b.dataset.panel)));
+
+  ambulantBtn.addEventListener('click', () => {
+    ambulantModus = !ambulantModus;
+    ambulantBtn.classList.toggle('aktiv', ambulantModus);
+    ambulantBtn.setAttribute('aria-pressed', String(ambulantModus));
+    berichtTabs.classList.toggle('sichtbar', ambulantModus);
+    if (!ambulantModus) aktivesPanel('op-bericht');
+  });
+
+  // Einfacher Markdown→HTML-Konverter für Nachbehandlungsschemata
+  function nbMarkdownZuHtml(md) {
+    const e = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return e(md)
+      .replace(/^\*\*Status:\*\*.*$/gm, '')
+      .replace(/^\*\*Quelle:\*\*.*$/gm, '')
+      .replace(/^#{1,2} (.+)$/gm, '<h3>$1</h3>')
+      .replace(/^#{3,} (.+)$/gm, '<h4>$1</h4>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/^- (.+)$/gm, '<li>$1</li>')
+      .replace(/(<li>[^]*?<\/li>)\n(?!<li>)/g, '<ul>$1</ul>\n')
+      .replace(/\n{2,}/g, '\n');
+  }
+
+  // --- Vollständigkeitsscore ---
+  function scoreAnzeigen(fehlende) {
+    const gesamt = 6;
+    const fehlt = (fehlende || []).length;
+    const gut = gesamt - fehlt;
+    const pct = Math.round(gut / gesamt * 100);
+    document.getElementById('score-box').hidden = false;
+    document.getElementById('score-prozent').textContent = pct + ' %';
+    const fill = document.getElementById('score-fill');
+    fill.style.width = pct + '%';
+    fill.style.backgroundColor = pct === 100 ? '#2a7a2a' : pct >= 67 ? '#e07b00' : '#c62828';
+    document.getElementById('score-sub').textContent = fehlt === 0
+      ? 'Alle Pflichtangaben vollständig.'
+      : `${fehlt} von ${gesamt} Pflichtangabe${fehlt > 1 ? 'n' : ''} fehlt${fehlt > 1 ? 'en' : ''}.`;
+  }
+
   // --- AO/OTA-Klassifikation zum Anklicken ---
-  // Klickflächen je Untergruppe: [Code, Bezeichnung, x1, y1, x2, y2] in Pixeln einer 904 × 1201 großen Seite
-  const AO_SEITE = { b: 904, h: 1201 };
-  const AO_FLAECHEN = {
+  // Klickflächen je Untergruppe: [Code, Bezeichnung, x1, y1, x2, y2] in Pixeln des Bildes (904 px breit)
+  const AO_BREITE = 904;
+  const AO_RADIUS = {
     A: [
       ['2R3A1', 'Radial styloid avulsion fracture', 65, 185, 300, 362],
       ['2R3A2.1', 'Transverse, no displacement/tilt', 65, 432, 305, 615],
@@ -408,35 +561,195 @@
       ['2R3C3.3', 'Articular multifragmentary, extending into diaphysis', 580, 818, 835, 988],
     ],
   };
+  // Weitere Regionen; Flächen automatisch aus dem AO-Kompendium 2018 ausgelesen (Seiten 15–17, 21–23, 38, 53–55, 68–72)
+  const AO_SEITEN = {
+  '11': [
+      { tab: 'A1 · A2 · A3', bild: 'ao/11_s15.png', h: 1023, flaechen: [
+        ['11A1.1', 'Greater tuberosity fracture', 58, 221, 310, 439],
+        ['11A1.2', 'Lesser tuberosity fracture', 316, 221, 568, 439],
+        ['11A2.1', 'Simple fracture', 58, 518, 310, 736],
+        ['11A2.2', 'Wedge fracture', 316, 518, 568, 736],
+        ['11A2.3', 'Multifragmentary fracture', 575, 518, 827, 736],
+        ['11A3', 'extraarticular vertical fracture', 59, 798, 311, 998],
+      ] },
+      { tab: 'B1 · C1', bild: 'ao/11_s16.png', h: 895, flaechen: [
+        ['11B1.1', 'With greater tuberosity fracture', 64, 221, 316, 439],
+        ['11B1.2', 'With lesser tuberosity fracture', 323, 221, 575, 439],
+        ['11C1.1', 'Valgus impacted fracture', 64, 652, 316, 870],
+        ['11C1.3', 'Isolated anatomical neck fracture', 582, 652, 834, 870],
+      ] },
+      { tab: 'C3', bild: 'ao/11_s17.png', h: 434, flaechen: [
+        ['11C3.1', 'With a multifragmentary metaphyseal segment with intact articular surface', 58, 176, 310, 394],
+        ['11C3.2', 'With a multifragmentary metaphyseal segment with articular fracture', 316, 176, 568, 394],
+        ['11C3.3', 'With a multifragmentary metaphyseal fracture, with diaphyseal extension and articular fracture', 575, 191, 827, 409],
+      ] },
+  ],
+  '13': [
+      { tab: 'A1 · A2 · A3', bild: 'ao/13_s21.png', h: 985, flaechen: [
+        ['13A1.1', 'Lateral epicondyle fracture', 58, 221, 310, 439],
+        ['13A1.2', 'Medial epicondyle fracture', 316, 221, 568, 439],
+        ['13A2.1', 'Spiral fracture', 58, 489, 310, 707],
+        ['13A2.2', 'Oblique fracture', 316, 489, 568, 707],
+        ['13A2.3', 'Transverse fracture', 575, 489, 827, 707],
+        ['13A3.1', 'Intact wedge fracture', 58, 742, 310, 960],
+        ['13A3.2', 'Fragmentary wedge fracture', 316, 742, 568, 960],
+        ['13A3.3', 'Multifragmentary fracture', 575, 742, 827, 960],
+      ] },
+      { tab: 'B1 · B2 · B3', bild: 'ao/13_s22.png', h: 1074, flaechen: [
+        ['13B1.1', 'Simple transtrochlear fracture', 64, 221, 316, 439],
+        ['13B1.2', 'Capitellum fracture', 323, 221, 575, 439],
+        ['13B1.3', 'Fragmentary transtrochlear fracture', 582, 221, 834, 439],
+        ['13B2.1', 'Simple transtrochlear fracture through the trochlear groove', 64, 563, 316, 781],
+        ['13B2.2', 'Simple transtrochlear fracture through the medial articular surface', 323, 563, 575, 781],
+        ['13B2.3', 'Fragmentary transtrochlear fracture', 582, 548, 834, 766],
+        ['13B3.1', 'Capitellum fracture', 64, 831, 316, 1049],
+        ['13B3.2', 'Trochlea fracture', 323, 831, 575, 1049],
+        ['13B3.3', 'Capitellum and trochlea fracture', 582, 831, 834, 1049],
+      ] },
+      { tab: 'C1 · C2 · C3', bild: 'ao/13_s23.png', h: 1044, flaechen: [
+        ['13C1.1', 'Above the transcondylar axis', 58, 206, 310, 424],
+        ['13C1.3', 'Through or below the transcondylar axis', 575, 206, 827, 424],
+        ['13C2.1', 'Intact wedge fracture', 58, 459, 310, 677],
+        ['13C2.2', 'Fragmentary wedge fracture', 316, 459, 568, 677],
+        ['13C2.3', 'Multifragmentary fracture', 575, 459, 827, 677],
+        ['13C3.1', 'Simple metaphyseal fracture', 58, 801, 310, 1019],
+        ['13C3.2', 'Wedge metaphyseal fracture', 316, 801, 568, 1019],
+        ['13C3.3', 'Multifragmentary metaphyseal fracture', 575, 801, 827, 1019],
+      ] },
+  ],
+  '31B': [
+      { tab: 'B1 · B2 · B3', bild: 'ao/31B_s38.png', h: 993, flaechen: [
+        ['31B1.1', 'Valgus impacted fracture', 66, 221, 318, 439],
+        ['31B1.2', 'Nondisplaced fracture', 324, 221, 576, 439],
+        ['31B1.3', 'Displaced fracture', 583, 221, 835, 439],
+        ['31B2.1', 'Simple fracture', 66, 459, 318, 677],
+        ['31B2.2', 'Multifragmentary fracture', 324, 459, 576, 677],
+        ['31B2.3', 'Shear fracture', 583, 459, 835, 677],
+        ['31B3', 'basicervical fracture', 59, 768, 311, 968],
+      ] },
+  ],
+  '41': [
+      { tab: 'A1 · A2 · A3', bild: 'ao/41_s53.png', h: 1029, flaechen: [
+        ['41A1.1', 'Of the capsular attachments', 59, 221, 311, 439],
+        ['41A1.2', 'Of the tibial tubercle', 317, 221, 569, 439],
+        ['41A1.3', 'Of tibial spine (cruciate attachment)', 576, 236, 828, 454],
+        ['41A2.1', 'Spiral fracture', 59, 533, 311, 751],
+        ['41A2.2', 'Oblique fracture', 317, 533, 569, 751],
+        ['41A2.3', 'Transverse fracture', 576, 533, 828, 751],
+        ['41A3.1', 'Intact wedge fracture', 59, 786, 311, 1004],
+        ['41A3.2', 'Fragmentary wedge fracture', 317, 786, 569, 1004],
+        ['41A3.3', 'Multifragmentary fracture', 576, 786, 828, 1004],
+      ] },
+      { tab: 'B1 · B2 · B3', bild: 'ao/41_s54.png', h: 1085, flaechen: [
+        ['41B1.1', 'Lateral plateau fracture', 65, 206, 317, 424],
+        ['41B1.2', 'Medial plateau fracture', 324, 206, 576, 424],
+        ['41B1.3', 'Oblique, involving the tibial spines and 1 of the tibial plateaus', 583, 221, 835, 439],
+        ['41B2.1', 'Lateral plateau fracture', 65, 504, 317, 722],
+        ['41B2.2', 'Medial plateau fracture', 324, 504, 576, 722],
+        ['41B3.1', 'Lateral plateau fracture', 65, 831, 317, 1049],
+        ['41B3.2', 'Medial plateau fracture', 324, 831, 576, 1049],
+        ['41B3.3', 'Involving the tibial spines and 1 of the tibial plateaus', 583, 846, 835, 1060],
+      ] },
+      { tab: 'C1 · C2 · C3', bild: 'ao/41_s55.png', h: 985, flaechen: [
+        ['41C1.1', 'Without intercondylar eminence fracture', 59, 221, 311, 434],
+        ['41C1.2', 'With intercondylar eminence fracture', 317, 221, 569, 434],
+        ['41C2.1', 'Intact wedge fracture', 59, 444, 311, 662],
+        ['41C2.2', 'Fragmentary wedge fracture', 317, 444, 569, 662],
+        ['41C2.3', 'Multifragmentary metaphyseal fracture', 576, 444, 828, 662],
+        ['41C3.1', 'Fragmentary lateral plateau fracture', 59, 727, 311, 945],
+        ['41C3.2', 'Fragmentary medial plateau fracture', 317, 727, 569, 945],
+        ['41C3.3', 'Multifragmentary medial and lateral plateau fracture', 576, 742, 828, 960],
+      ] },
+  ],
+  '44': [
+      { tab: 'A1', bild: 'ao/44_s68.png', h: 1074, flaechen: [
+        ['44A1.1', 'Rupture of the lateral collateral ligament', 65, 831, 317, 1049],
+        ['44A1.2', 'Avulsion fracture of the tip of the lateral malleolus', 324, 831, 576, 1049],
+        ['44A1.3', 'Transverse fracture of the lateral malleolus', 583, 831, 835, 1049],
+      ] },
+      { tab: 'A2 · A3', bild: 'ao/44_s69.png', h: 687, flaechen: [
+        ['44A2.1', 'Rupture of the lateral collateral ligament', 59, 161, 311, 379],
+        ['44A2.2', 'Avulsion fracture of the tip of the lateral malleolus', 317, 176, 569, 394],
+        ['44A2.3', 'Transverse fracture of the lateral malleolus', 576, 161, 828, 379],
+        ['44A3.1', 'Rupture of the lateral collateral ligament with a posteromedial fracture', 59, 444, 311, 662],
+        ['44A3.2', 'Avulsion fracture of the tip of the lateral malleolus with a posteromedial fracture', 317, 444, 569, 662],
+        ['44A3.3', 'Transverse fracture of the lateral malleolus with a posteromedial fracture', 576, 444, 828, 662],
+      ] },
+      { tab: 'B1 · B2', bild: 'ao/44_s70.png', h: 806, flaechen: [
+        ['44B1.1', 'Simple fibula fracture', 65, 221, 317, 439],
+        ['44B1.2', 'With a rupture of the anterior syndesmosis', 324, 221, 576, 439],
+        ['44B1.3', 'Wedge or multifragmentary fibula fracture', 583, 221, 835, 439],
+        ['44B2.1', 'With a rupture of the deltoid ligament and anterior syndesmosis', 65, 563, 317, 781],
+        ['44B2.2', 'With a medial malleolus fracture and a rupture of the anterior syndesmosis', 324, 563, 576, 781],
+        ['44B2.3', 'Wedge or multifragmentary fibula fracture with medial injury', 583, 563, 835, 781],
+      ] },
+      { tab: 'B3 · C1', bild: 'ao/44_s71.png', h: 985, flaechen: [
+        ['44B3.1', 'Simple, with a deltoid ligament rupture', 59, 176, 311, 394],
+        ['44B3.2', 'Simple medial malleolus fracture', 317, 176, 569, 394],
+        ['44B3.3', 'Wedge or multifragmentary fibular fracture with a fracture of the medial malleolus', 576, 206, 828, 424],
+        ['44C1.1', 'With a rupture of the deltoid ligament', 59, 727, 311, 945],
+        ['44C1.2', 'With a fracture of the medial malleolus', 317, 727, 569, 945],
+        ['44C1.3', 'With a medial and a posterior malleolus fracture', 576, 742, 828, 960],
+      ] },
+      { tab: 'C2 · C3', bild: 'ao/44_s72.png', h: 747, flaechen: [
+        ['44C2.1', 'With a rupture of the deltoid ligament', 65, 146, 317, 364],
+        ['44C2.2', 'With a fracture of the medial malleolus', 324, 146, 576, 364],
+        ['44C2.3', 'With a fracture of the medial malleolus and posterior malleolus', 583, 161, 835, 379],
+        ['44C3.1', 'With a medial side injury', 65, 489, 317, 707],
+        ['44C3.2', 'With shortening and a medial side injury', 324, 489, 576, 707],
+        ['44C3.3', 'With a medial side injury and a posterior malleolus fracture', 583, 504, 835, 722],
+      ] },
+  ],
+
+  };
+  // Welche Vorlage welche AO-Region nutzt (code = Anfang der AO-Codes, für die Suche im Diktat)
+  const AO_REGIONEN = {
+    'distale Radiusfraktur': { titel: 'distaler Radius (2R3)', code: '2R3', seiten: [
+      { tab: 'Typ A – extraartikulär', bild: 'ao/2R3A.png', h: 1201, flaechen: AO_RADIUS.A },
+      { tab: 'Typ B – partiell artikulär', bild: 'ao/2R3B.png', h: 1201, flaechen: AO_RADIUS.B },
+      { tab: 'Typ C – vollständig artikulär', bild: 'ao/2R3C.png', h: 1201, flaechen: AO_RADIUS.C },
+    ] },
+    'proximale Humerusfraktur': { titel: 'proximaler Humerus (11)', code: '11', seiten: AO_SEITEN['11'] },
+    'distaler Humerus': { titel: 'distaler Humerus (13)', code: '13', seiten: AO_SEITEN['13'] },
+    'Schenkelhalsfraktur/Duokopf': { titel: 'Schenkelhals (31B)', code: '31', seiten: AO_SEITEN['31B'] },
+    'Tibiakopffraktur': { titel: 'proximale Tibia (41)', code: '41', seiten: AO_SEITEN['41'] },
+    'OSG-Fraktur komplex': { titel: 'Sprunggelenk, malleolär (44)', code: '44', seiten: AO_SEITEN['44'] },
+    'OSG-Fraktur Weber B': { titel: 'Sprunggelenk, malleolär (44)', code: '44', seiten: AO_SEITEN['44'] },
+    'OSG Fixateur': { titel: 'Sprunggelenk, malleolär (44)', code: '44', seiten: AO_SEITEN['44'] },
+  };
   const aoDialog = document.getElementById('ao-dialog');
   const aoImg = document.getElementById('ao-img');
   const aoFlaechen = document.getElementById('ao-flaechen');
+  const aoTabs = document.querySelector('.ao-tabs');
   let aoZiel = null;     // Eingabefeld, in das der Code geschrieben wird
-  let aoDiktiert = null; // z. B. { typ: 'C', gruppe: 'C2' } aus dem Diktat
+  let aoRegion = null;   // Eintrag aus AO_REGIONEN
+  let aoDiktiert = null; // z. B. { gruppe: 'C2' } aus dem Diktat
 
   // Unvollständig diktierte Klassifikation (z. B. „B3“ oder „C2“) im Diktat suchen
-  function aoAusDiktat() {
-    const treffer = [...diktatFeld.value.matchAll(/\b(?:2R3\s*-?\s*)?([ABC])\s?([1-3])\b/g)];
+  function aoAusDiktat(code) {
+    const muster = new RegExp(`\\b(?:${code}\\s*-?\\s*)?([ABC])\\s?([1-3])\\b`, 'g');
+    const treffer = [...diktatFeld.value.matchAll(muster)];
     if (!treffer.length) return null;
     const t = treffer[treffer.length - 1];
-    return { typ: t[1], gruppe: t[1] + t[2] };
+    return { gruppe: t[1] + t[2] };
   }
 
-  function aoTypZeigen(typ) {
-    aoImg.src = `ao/2R3${typ}.png`;
-    aoImg.alt = `AO/OTA-Klassifikation 2R3${typ}`;
-    document.querySelectorAll('.ao-tabs button').forEach((b) => b.classList.toggle('aktiv', b.dataset.typ === typ));
+  function aoSeiteZeigen(nr) {
+    const seite = aoRegion.seiten[nr];
+    aoImg.src = seite.bild;
+    aoImg.alt = `AO/OTA-Klassifikation ${aoRegion.titel}, ${seite.tab}`;
+    aoTabs.querySelectorAll('button').forEach((b, i) => b.classList.toggle('aktiv', i === nr));
     aoFlaechen.replaceChildren();
-    for (const [code, name, x1, y1, x2, y2] of AO_FLAECHEN[typ]) {
+    for (const [code, name, x1, y1, x2, y2] of seite.flaechen) {
       const f = document.createElement('button');
       f.type = 'button';
       f.className = 'ao-flaeche';
-      if (aoDiktiert && code.startsWith('2R3' + aoDiktiert.gruppe)) f.classList.add('diktiert');
+      if (aoDiktiert && code.startsWith(aoRegion.code + aoDiktiert.gruppe)) f.classList.add('diktiert');
       f.title = `${code} – ${name}`;
       f.setAttribute('aria-label', `${code}, ${name}`);
       Object.assign(f.style, {
-        left: (x1 / AO_SEITE.b * 100) + '%', top: (y1 / AO_SEITE.h * 100) + '%',
-        width: ((x2 - x1) / AO_SEITE.b * 100) + '%', height: ((y2 - y1) / AO_SEITE.h * 100) + '%',
+        left: (x1 / AO_BREITE * 100) + '%', top: (y1 / seite.h * 100) + '%',
+        width: ((x2 - x1) / AO_BREITE * 100) + '%', height: ((y2 - y1) / seite.h * 100) + '%',
       });
       f.addEventListener('click', () => {
         aoZiel.value = `AO ${code}`;
@@ -447,20 +760,34 @@
     }
   }
 
-  function aoOeffnen(eingabe) {
+  function aoOeffnen(eingabe, region) {
     aoZiel = eingabe;
-    aoDiktiert = aoAusDiktat();
+    aoRegion = region;
+    aoDiktiert = aoAusDiktat(region.code);
+    document.getElementById('ao-titel').textContent = `AO/OTA-Klassifikation – ${region.titel}`;
     document.getElementById('ao-diktiert').textContent = aoDiktiert
       ? `Diktiert wurde „${aoDiktiert.gruppe}“ – passende Untergruppen sind orange umrandet.` : '';
-    aoTypZeigen(aoDiktiert ? aoDiktiert.typ : 'A');
+    aoTabs.replaceChildren(...region.seiten.map((seite, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.textContent = seite.tab;
+      b.addEventListener('click', () => aoSeiteZeigen(i));
+      return b;
+    }));
+    // Mit der Seite beginnen, auf der die diktierte Gruppe steht
+    const start = aoDiktiert
+      ? region.seiten.findIndex((s) => s.flaechen.some(([c]) => c.startsWith(region.code + aoDiktiert.gruppe)))
+      : 0;
+    aoSeiteZeigen(Math.max(start, 0));
     aoDialog.showModal();
   }
 
-  document.querySelectorAll('.ao-tabs button').forEach((b) => b.addEventListener('click', () => aoTypZeigen(b.dataset.typ)));
   document.getElementById('ao-schliessen').addEventListener('click', () => aoDialog.close());
   aoDialog.addEventListener('click', (e) => { if (e.target === aoDialog) aoDialog.close(); });
 
-  function rueckfragenAnzeigen(liste) {
+  function rueckfragenAnzeigen(liste, vorlage) {
+    const aoReg = AO_REGIONEN[vorlage];
     const div = document.createElement('div');
     div.className = 'kasten must rueckfrage';
     const h = document.createElement('h3');
@@ -475,12 +802,12 @@
       input.dataset.name = name;
       label.append(input);
       div.append(label);
-      if (name === 'Klassifikation') {
+      if (name === 'Klassifikation' && aoReg) {
         const ao = document.createElement('button');
         ao.type = 'button';
         ao.className = 'ao-knopf';
         ao.textContent = '🦴 Aus AO-Abbildung wählen';
-        ao.addEventListener('click', () => aoOeffnen(input));
+        ao.addEventListener('click', () => aoOeffnen(input, aoReg));
         div.append(ao);
       }
       eingaben.push(input);
@@ -506,17 +833,22 @@
     for (const [, feld] of ABSCHNITTE) {
       textMitMarken(felder[feld], b[feld] || '[nicht diktiert]');
       felder[feld].className = 'gefuellt';
+      felder[feld].previousElementSibling.querySelector('button.kopieren').disabled = false;
       if (geaendert.has(feld)) {
         void felder[feld].offsetWidth; // Animation neu starten
         felder[feld].classList.add('neu');
       }
     }
-    grundlage.textContent = b.vorlage === 'distale Radiusfraktur'
-      ? 'Grundlage: Muster-Bericht distale Radiusfraktur, angepasst durch das Diktat.'
+    grundlage.textContent = b.vorlage && b.vorlage !== 'keine'
+      ? `Grundlage: Muster-Bericht ${b.vorlage}, angepasst durch das Diktat.`
       : 'Grundlage: nur das Diktat.';
+
+    // Vollständigkeitsscore
+    scoreAnzeigen(b.fehlende_pflichtangaben);
+
     hinweise.replaceChildren();
     // Rot = muss ergänzt werden, Blau = wäre gut, Orange = unklar
-    if (b.rueckfragen?.length) rueckfragenAnzeigen(b.rueckfragen);
+    if (b.rueckfragen?.length) rueckfragenAnzeigen(b.rueckfragen, b.vorlage);
     if (b.fehlende_pflichtangaben?.length) kasten('must', 'Fehlende Pflichtangaben', b.fehlende_pflichtangaben);
     if (b.unklare_stellen?.length) kasten('unklar', 'Unklare Stellen', b.unklare_stellen);
     if (b.ergaenzungen?.length) kasten('nice', 'Weitere Ergänzungen (optional)', b.ergaenzungen);
@@ -526,6 +858,51 @@
       p.className = 'leer';
       p.textContent = 'Keine Hinweise.';
       hinweise.append(p);
+    }
+
+    // Ambulant: Arztbrief-Panel befüllen
+    const tabArztbrief = document.querySelector('[data-panel="arztbrief"]');
+    const panelArztbrief = document.getElementById('panel-arztbrief');
+    if (b.arztbrief) {
+      panelArztbrief.replaceChildren();
+      const div = document.createElement('div');
+      div.className = 'arztbrief-inhalt';
+      div.textContent = b.arztbrief;
+      panelArztbrief.append(div);
+      tabArztbrief.textContent = 'Arztbrief ✓';
+    } else {
+      panelArztbrief.innerHTML = '<p class="panel-leer">Kein Arztbrief – bitte Ambulant-Modus aktivieren und Bericht neu erstellen.</p>';
+      tabArztbrief.textContent = 'Arztbrief';
+    }
+
+    // Ambulant: Übergabe-Panel befüllen
+    const tabUebergabe = document.querySelector('[data-panel="uebergabe"]');
+    const panelUebergabe = document.getElementById('panel-uebergabe');
+    if (b.stationsuebergabe) {
+      panelUebergabe.replaceChildren();
+      const div = document.createElement('div');
+      div.className = 'arztbrief-inhalt';
+      div.textContent = b.stationsuebergabe;
+      panelUebergabe.append(div);
+      tabUebergabe.textContent = 'Übergabe ✓';
+    } else {
+      panelUebergabe.innerHTML = '<p class="panel-leer">Kein Übergabedokument – bitte Ambulant-Modus aktivieren und Bericht neu erstellen.</p>';
+      tabUebergabe.textContent = 'Übergabe';
+    }
+
+    // Ambulant: Nachbehandlungs-Panel befüllen
+    const tabNb = document.querySelector('[data-panel="nachbehandlung"]');
+    const panelNb = document.getElementById('panel-nachbehandlung');
+    if (b.nachbehandlung) {
+      panelNb.replaceChildren();
+      const div = document.createElement('div');
+      div.className = 'nb-inhalt';
+      div.innerHTML = nbMarkdownZuHtml(b.nachbehandlung);
+      panelNb.append(div);
+      tabNb.textContent = 'Nachbehandlung ✓';
+    } else {
+      panelNb.innerHTML = '<p class="panel-leer">Kein Nachbehandlungsschema verfügbar (nur im Ambulant-Modus mit erkanntem Eingriff).</p>';
+      tabNb.textContent = 'Nachbehandlung';
     }
   }
 
@@ -627,6 +1004,7 @@
   let letzterStand = null;
   const knopfErstellen = document.getElementById('erstellen');
   const knopfNeu = document.getElementById('neu');
+  const knopfSpeichern = document.getElementById('speichern');
 
   function standSetzen(stand) {
     letzterStand = stand;
@@ -634,7 +1012,31 @@
     knopfNeu.hidden = !stand;
     knopfDrucken.disabled = !stand;
     knopfDrucken.title = stand ? 'Bericht im Layout der UKB-Vorlage drucken oder als PDF sichern' : 'Erst nach dem Erstellen des Berichts möglich';
+    knopfSpeichern.disabled = !stand;
+    knopfSpeichern.title = stand ? 'Diesen Bericht als Stil-Vorlage für künftige Berichte speichern' : 'Erst nach dem Erstellen des Berichts möglich';
+    knopfSpeichern.textContent = '💾 Als Vorlage speichern';
   }
+
+  knopfSpeichern.addEventListener('click', async () => {
+    if (!letzterStand) return;
+    knopfSpeichern.disabled = true;
+    knopfSpeichern.textContent = 'Wird gespeichert …';
+    try {
+      const antwort = await fetch('/api/bericht/speichern', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bericht: letzterStand.bericht }),
+      });
+      const daten = await antwort.json().catch(() => ({}));
+      if (!antwort.ok) throw new Error(daten.fehler || 'Fehler beim Speichern.');
+      knopfSpeichern.textContent = '✓ Gespeichert';
+      setTimeout(() => { knopfSpeichern.textContent = '💾 Als Vorlage speichern'; knopfSpeichern.disabled = false; }, 2500);
+    } catch (err) {
+      knopfSpeichern.textContent = '💾 Als Vorlage speichern';
+      knopfSpeichern.disabled = false;
+      status.textContent = 'Speichern fehlgeschlagen: ' + err.message;
+    }
+  });
 
   // --- Druck / PDF im Layout der UKB-Vorlage (druck.html holt sich die Daten hier ab) ---
   const knopfDrucken = document.getElementById('drucken');
@@ -666,7 +1068,7 @@
       const antwort = await fetch('/api/bericht', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transkript, vorher }),
+        body: JSON.stringify({ transkript, vorher, ambulant: ambulantModus }),
       });
       const daten = await antwort.json().catch(() => ({}));
       if (!antwort.ok) throw new Error(daten.fehler || 'Unbekannter Fehler auf dem Server.');

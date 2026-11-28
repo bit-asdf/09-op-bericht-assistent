@@ -1,4 +1,4 @@
-# Übergabe an Claude Code · Stand 27.11.2026, 15:30
+# Übergabe an Claude Code · Stand 28.11.2026
 
 Zusammenfassung der bisherigen Arbeit am OP-Bericht-Assistenten (AKKI Hackathon 2026, Unfallkrankenhaus Berlin). Zuerst `CLAUDE.md` und `README.md` lesen, dann diese Datei.
 
@@ -34,8 +34,57 @@ Getestet: Server startet, `/api/beispieldiktat` liefert den Text, Layout auf Lap
 - Die UKB-Word-Vorlage und die Buch-PDFs liegen **nicht** im Repo und gehören nicht auf GitHub (Urheberrecht, Beispielfall mit Namen).
 - Das Beispieldiktat nennt am Anfang Patient und Team. Diese Angaben darf die KI nicht in den Kopf übernehmen (guter Testpunkt).
 
-## Nächste Schritte
-1. Node installieren, Schlüssel in `.env` eintragen, Seite prüfen (Knopf „Beispieldiktat laden“).
+## Nächste Schritte (Stand 27.11.2026)
+1. Node installieren, Schlüssel in `.env` eintragen, Seite prüfen (Knopf „Beispieldiktat laden”).
 2. `spec.md` von zwei Personen gegenlesen lassen (Spickzettel Block 2).
-3. **Block 4:** Knopf „Bericht erstellen“ → `POST /api/bericht` → Anthropic Messages API. System-Prompt bei jeder Anfrage frisch aus `prompt/system.md`, darin Abschnitte, Regeln und die 7 Pflichtangaben **wortgetreu** aus `spec.md`. Antwort als JSON: ein Feld je Abschnitt + `unklare_stellen` + `korrekturen_angewendet` + Hinweise auf fehlende Pflichtangaben. Schlüssel und Modell nur aus `.env`.
+3. **Block 4:** Knopf „Bericht erstellen” → `POST /api/bericht` → Anthropic Messages API. System-Prompt bei jeder Anfrage frisch aus `prompt/system.md`, darin Abschnitte, Regeln und die 7 Pflichtangaben **wortgetreu** aus `spec.md`. Antwort als JSON: ein Feld je Abschnitt + `unklare_stellen` + `korrekturen_angewendet` + Hinweise auf fehlende Pflichtangaben. Schlüssel und Modell nur aus `.env`.
 4. Danach Blöcke 5–8 laut `SPICKZETTEL.md`.
+
+---
+
+## Neu seit 28.11.2026
+
+### App läuft
+- **API-Schlüssel** ist eingetragen (`.env`). Start: `node --env-file=.env server.js`, dann http://localhost:3000.
+- **Modell korrigiert:** `claude-sonnet-5.5` existiert nicht → auf `claude-sonnet-4-6` geändert.
+
+### Briefkopf (index.html)
+- **Logo-Datei:** `logo.jpg` → `logo.png` (neue Version ohne Verzerrung) in `index.html` und `druck.html`.
+- **Logo-Position:** Das Logo stand rechts oben statt links oben. Ursache war `margin-left: auto` auf `.briefkopf .klinik` und das Logo steckte innerhalb von `.klinik`. Jetzt steht `<img class=”logo”>` direkt vor `.briefkopf`, analog zur Druckansicht (`druck.html`).
+
+### AO/OTA-Klassifikation (Bildauswahl)
+- Der Code für die Klassifikationsauswahl war bereits vorhanden (`aoTypZeigen()`, `AO_FLAECHEN` in `index.html`), aber die Bilder fehlten.
+- Der Kollege hat den **AO/OTA Fracture and Dislocation Classification Compendium 2018** als PDF geliefert → liegt unter `daten/ao_klassifikation/` (nicht im Git: urheberrechtlich geschützt).
+- Das PDF war passwortgeschützt. Entsperrung mit `pikepdf` (Python), Textextraktion mit `pymupdf`. Drei Seiten als PNG gerendert und in `public/ao/` abgelegt:
+  - `public/ao/2R3A.png` – distale Radiusfraktur, extraartikulär
+  - `public/ao/2R3B.png` – distale Radiusfraktur, partiell artikulär
+  - `public/ao/2R3C.png` – distale Radiusfraktur, komplett artikulär
+- Die Bilder sind exakt 850 × 1100 px, wie `AO_SEITE` in `index.html` erwartet.
+- **Achtung:** Das PDF und die extrahierten PNGs gehören **nicht** ins öffentliche Git-Repo.
+
+### Geschlecht (Patient / Patientin)
+- Bisher wurde immer „Patient” (männlich) verwendet.
+- **`prompt/system.md`** hat jetzt eine Regel: Wenn das Diktat das Geschlecht erkennen lässt (z. B. durch „Patientin”, „weiblich” oder „sie”), verwendet die KI im gesamten Bericht konsequent die weibliche Form – auch im unverändertem Muster-Bericht-Text (z. B. „des Patienten” → „der Patientin”, „Der Pat.” → „Die Pat.”, „Dieser hat” → „Diese hat”).
+- Ist das Geschlecht nicht erkennbar, bleibt die männliche Form.
+
+### Lernende Stil-Datenbank
+Neue Funktion: Generierte Berichte können als Stil-Vorlage gespeichert werden. So lernt die App mit der Zeit den persönlichen Schreibstil des Operateurs.
+
+**Wie es funktioniert:**
+1. Nach der Berichterstellung erscheint der Button **„💾 Als Vorlage speichern”** (neben dem Druck-Button).
+2. Klick → `POST /api/bericht/speichern` → der Server speichert `operationsverlauf` und `weiteres_procedere` als neue Zeile in `daten/arzt_stile/berichte.jsonl`.
+3. Bei der nächsten Berichterstellung liest der Server die letzten 3 gespeicherten Einträge und stellt sie als **Stil-Referenz** vor das Diktat in der User-Message (System-Prompt-Cache bleibt unverändert).
+
+**Dateien:**
+| Datei | Änderung |
+|---|---|
+| `server.js` | Funktionen `stilBeispieleHolen()` + `stilBlock()`; `berichtErstellen()` bindet Stil-Block ein; neuer Endpunkt `POST /api/bericht/speichern` |
+| `public/index.html` | Button `#speichern`; `standSetzen()` aktiviert/deaktiviert ihn; Click-Handler mit Fetch + Feedback |
+| `daten/arzt_stile/berichte.jsonl` | Wird beim ersten Speichern automatisch angelegt (nicht im Git) |
+
+**Wichtig:** Nur explizit vom Arzt freigegebene Berichte werden gespeichert (kein automatisches Logging). So landen keine Fehler oder Entwürfe in der Stil-Datenbank.
+
+## Offene Punkte / Nächste Schritte
+- `vorlagen/distale_radiusfraktur.md` und `daten/op_bericht_bestandteile.md` müssen noch vom Medizin-Team freigegeben werden (Entwurf).
+- AO-Klassifikation: Derzeit nur distale Radiusfraktur (2R3). Weitere Frakturtypen könnten analog ergänzt werden.
+- Stil-Datenbank: Derzeit eine gemeinsame Datei pro Installation. Sobald Authentifizierung eingeführt wird (z. B. MEDICO-Login), kann die Datei pro Arzt getrennt werden.
